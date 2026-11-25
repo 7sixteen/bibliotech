@@ -4,9 +4,11 @@ require_once __DIR__ . '/../../database/conexao.php';
 
 exigirPerfil(['admin', 'professor']);
 
-$usuarios = $pdo->query(
+$stmt = $pdo->prepare(
     'SELECT id, nome, email, tipo, status FROM usuarios ORDER BY nome'
-)->fetchAll();
+);
+$stmt->execute();
+$usuarios = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
