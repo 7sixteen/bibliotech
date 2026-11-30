@@ -4,6 +4,20 @@ require_once __DIR__ . '/../../database/conexao.php';
 
 exigirPerfil(['admin', 'professor']);
 
+$metodoPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$idInput = $_POST['id'] ?? $_GET['id'] ?? null;
+$modoEdicao = $idInput !== null;
+$id = $modoEdicao && is_string($idInput)
+    ? filter_var($idInput, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => 2147483647]
+    ])
+    : ($modoEdicao ? false : null);
+
+if ($modoEdicao && $id === false) {
+    http_response_code(400);
+    exit('ID de livro inválido.');
+}
+
 $livro = [
     'titulo' => '',
     'autor' => '',
@@ -15,11 +29,30 @@ $livro = [
 $mensagem = '';
 $erro = false;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($modoEdicao) {
+    $stmt = $pdo->prepare(
+        'SELECT id, titulo, autor, ano_publicacao, quantidade_total, quantidade_disponivel
+         FROM livros WHERE id = :id'
+    );
+    $stmt->execute(['id' => $id]);
+    $livroEncontrado = $stmt->fetch();
+
+    if (!$livroEncontrado) {
+        http_response_code(404);
+        exit('Livro não encontrado.');
+    }
+
+    $livro = $livroEncontrado;
+}
+
+if ($metodoPost) {
     $titulo = trim(is_string($_POST['titulo'] ?? null) ? $_POST['titulo'] : '');
     $autor = trim(is_string($_POST['autor'] ?? null) ? $_POST['autor'] : '');
     $anoInput = trim(is_string($_POST['ano_publicacao'] ?? null) ? $_POST['ano_publicacao'] : '');
     $totalInput = is_string($_POST['quantidade_total'] ?? null) ? $_POST['quantidade_total'] : '';
+    $disponivelInput = is_string($_POST['quantidade_disponivel'] ?? null)
+        ? $_POST['quantidade_disponivel']
+        : '';
     $anoPublicacao = $anoInput === ''
         ? null
         : filter_var($anoInput, FILTER_VALIDATE_INT, [
@@ -28,13 +61,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $quantidadeTotal = filter_var($totalInput, FILTER_VALIDATE_INT, [
         'options' => ['min_range' => 0, 'max_range' => 2147483647]
     ]);
+    $quantidadeDisponivel = $modoEdicao
+        ? filter_var($disponivelInput, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 0, 'max_range' => 2147483647]
+        ])
+        : $quantidadeTotal;
 
     $livro = [
         'titulo' => $titulo,
         'autor' => $autor,
         'ano_publicacao' => $anoInput,
         'quantidade_total' => $totalInput,
-        'quantidade_disponivel' => $totalInput,
+        'quantidade_disponivel' => $modoEdicao ? $disponivelInput : $totalInput,
     ];
 
     if ($titulo === '' || $autor === '') {
@@ -46,32 +84,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($quantidadeTotal === false) {
         $mensagem = 'Informe uma quantidade total válida (zero ou maior).';
         $erro = true;
+    } elseif ($quantidadeDisponivel === false) {
+        $mensagem = 'Informe uma quantidade disponível válida (zero ou maior).';
+        $erro = true;
+    } elseif ($quantidadeDisponivel > $quantidadeTotal) {
+        $mensagem = 'A quantidade disponível não pode ser maior que a quantidade total.';
+        $erro = true;
     } else {
         try {
-            $stmt = $pdo->prepare(
-                'INSERT INTO livros
-                    (titulo, autor, ano_publicacao, quantidade_total, quantidade_disponivel)
-                 VALUES
-                    (:titulo, :autor, :ano_publicacao, :quantidade_total, :quantidade_disponivel)'
-            );
-            $stmt->execute([
-                'titulo' => $titulo,
-                'autor' => $autor,
-                'ano_publicacao' => $anoPublicacao,
-                'quantidade_total' => $quantidadeTotal,
-                'quantidade_disponivel' => $quantidadeTotal,
-            ]);
-
-            $mensagem = 'Livro cadastrado com sucesso.';
-            $livro = [
-                'titulo' => '',
-                'autor' => '',
-                'ano_publicacao' => '',
-                'quantidade_total' => 1,
-                'quantidade_disponivel' => 1,
-            ];
+            if ($modoEdicao) {
+                $stmt = $pdo->prepare(
+                    'UPDATE livros
+                     SET titulo = :titulo,
+                         autor = :autor,
+                         ano_publicacao = :ano_publicacao,
+                         quantidade_total = :quantidade_total,
+                         quantidade_disponivel = :quantidade_disponivel
+                     WHERE id = :id'
+                );
+                $stmt->execute([
+                    'titulo' => $titulo,
+                    'autor' => $autor,
+                    'ano_publicacao' => $anoPublicacao,
+                    'quantidade_total' => $quantidadeTotal,
+                    'quantidade_disponivel' => $quantidadeDisponivel,
+                    'id' => $id,
+                ]);
+                $mensagem = 'Livro atualizado com sucesso.';
+            } else {
+                $stmt = $pdo->prepare(
+                    'INSERT INTO livros
+                        (titulo, autor, ano_publicacao, quantidade_total, quantidade_disponivel)
+                     VALUES
+                        (:titulo, :autor, :ano_publicacao, :quantidade_total, :quantidade_disponivel)'
+                );
+                $stmt->execute([
+                    'titulo' => $titulo,
+                    'autor' => $autor,
+                    'ano_publicacao' => $anoPublicacao,
+                    'quantidade_total' => $quantidadeTotal,
+                    'quantidade_disponivel' => $quantidadeTotal,
+                ]);
+                $mensagem = 'Livro cadastrado com sucesso.';
+                $livro = [
+                    'titulo' => '',
+                    'autor' => '',
+                    'ano_publicacao' => '',
+                    'quantidade_total' => 1,
+                    'quantidade_disponivel' => 1,
+                ];
+            }
         } catch (PDOException $e) {
-            $mensagem = 'Erro ao cadastrar o livro. Tente novamente.';
+            $mensagem = $modoEdicao
+                ? 'Erro ao atualizar o livro. Tente novamente.'
+                : 'Erro ao cadastrar o livro. Tente novamente.';
             $erro = true;
         }
     }
@@ -82,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Novo livro — BiblioTech</title>
+    <title><?= $modoEdicao ? 'Editar livro' : 'Novo livro' ?> — BiblioTech</title>
     <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
 <body>
@@ -90,7 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <main class="container">
     <div class="card">
-        <h1>Novo livro</h1>
+        <h1><?= $modoEdicao ? 'Editar livro' : 'Novo livro' ?></h1>
 
         <?php if ($mensagem !== ''): ?>
             <div class="alert<?= $erro ? ' error' : '' ?>" role="alert">
@@ -98,7 +164,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         <?php endif; ?>
 
-        <form method="post">
+        <form method="post"<?= $modoEdicao ? ' action="form.php?id=' . (int) $id . '"' : '' ?>>
+            <?php if ($modoEdicao): ?>
+                <input type="hidden" name="id" value="<?= (int) $id ?>">
+            <?php endif; ?>
+
             <label for="titulo">Título</label>
             <input
                 type="text"
@@ -141,6 +211,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 value="<?= htmlspecialchars((string) $livro['quantidade_total'], ENT_QUOTES, 'UTF-8') ?>"
                 required
             >
+
+            <?php if ($modoEdicao): ?>
+                <label for="quantidade_disponivel">Quantidade disponível</label>
+                <input
+                    type="number"
+                    id="quantidade_disponivel"
+                    name="quantidade_disponivel"
+                    min="0"
+                    max="<?= (int) $livro['quantidade_total'] ?>"
+                    step="1"
+                    value="<?= htmlspecialchars((string) $livro['quantidade_disponivel'], ENT_QUOTES, 'UTF-8') ?>"
+                    required
+                >
+            <?php else: ?>
+                <p>A quantidade disponível será iniciada igual à quantidade total.</p>
+            <?php endif; ?>
 
             <button type="submit">Salvar</button>
         </form>
