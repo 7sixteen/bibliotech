@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../database/conexao.php';
 
-exigirLogin();
+exigirPerfil(['admin', 'professor', 'aluno']);
 
 $livros = $pdo->query(
     'SELECT id, titulo, autor, ano_publicacao, quantidade_total, quantidade_disponivel

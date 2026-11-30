@@ -2,11 +2,26 @@
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../database/conexao.php';
 
-exigirLogin();
+exigirPerfil(['admin', 'professor', 'aluno']);
 
 $livros = $pdo->query('SELECT COUNT(*) FROM livros')->fetchColumn();
-$usuarios = $pdo->query('SELECT COUNT(*) FROM usuarios')->fetchColumn();
-$emprestimos = $pdo->query("SELECT COUNT(*) FROM emprestimos WHERE status = 'ativo'")->fetchColumn();
+$ehAluno = $_SESSION['tipo'] === 'aluno';
+
+if ($_SESSION['tipo'] === 'admin') {
+    $usuarios = $pdo->query('SELECT COUNT(*) FROM usuarios')->fetchColumn();
+} elseif ($_SESSION['tipo'] === 'professor') {
+    $usuarios = $pdo->query("SELECT COUNT(*) FROM usuarios WHERE tipo = 'aluno'")->fetchColumn();
+}
+
+if ($ehAluno) {
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) FROM emprestimos WHERE status = 'ativo' AND usuario_id = :usuario_id"
+    );
+    $stmt->execute(['usuario_id' => $_SESSION['usuario_id']]);
+    $emprestimos = $stmt->fetchColumn();
+} else {
+    $emprestimos = $pdo->query("SELECT COUNT(*) FROM emprestimos WHERE status = 'ativo'")->fetchColumn();
+}
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
@@ -25,19 +40,29 @@ require_once __DIR__ . '/../../includes/header.php';
 
     <section class="grid">
         <div class="card"><h2>📚 Livros</h2><strong><?= $livros ?></strong></div>
-        <div class="card"><h2>👥 Usuários</h2><strong><?= $usuarios ?></strong></div>
-        <div class="card"><h2>📋 Empréstimos ativos</h2><strong><?= $emprestimos ?></strong></div>
+        <?php if (!$ehAluno): ?>
+            <div class="card">
+                <h2>👥 <?= $_SESSION['tipo'] === 'admin' ? 'Usuários' : 'Alunos' ?></h2>
+                <strong><?= $usuarios ?></strong>
+            </div>
+        <?php endif; ?>
+        <div class="card">
+            <h2>📋 <?= $ehAluno ? 'Meus empréstimos ativos' : 'Empréstimos ativos' ?></h2>
+            <strong><?= $emprestimos ?></strong>
+        </div>
     </section>
 
-    <div class="card">
-        <h2>Próximas tarefas</h2>
-        <ul>
-            <li>Completar CRUD de usuários.</li>
-            <li>Completar CRUD de livros.</li>
-            <li>Implementar regras de empréstimo e devolução.</li>
-            <li>Testar permissões dos três perfis.</li>
-        </ul>
-    </div>
+    <?php if (!$ehAluno): ?>
+        <div class="card">
+            <h2>Próximas tarefas</h2>
+            <ul>
+                <li>Completar CRUD de usuários.</li>
+                <li>Completar CRUD de livros.</li>
+                <li>Implementar regras de empréstimo e devolução.</li>
+                <li>Testar permissões dos três perfis.</li>
+            </ul>
+        </div>
+    <?php endif; ?>
 </main>
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>
 </body>

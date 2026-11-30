@@ -16,7 +16,7 @@ function exigirPerfil(array $perfis): void
 {
     exigirLogin();
 
-    if (!in_array($_SESSION['tipo'], $perfis, true)) {
+    if (!isset($_SESSION['tipo']) || !in_array($_SESSION['tipo'], $perfis, true)) {
         header('Location: ../../acesso_negado.php');
         exit;
     }

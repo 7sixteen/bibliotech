@@ -4,10 +4,13 @@ require_once __DIR__ . '/../../database/conexao.php';
 
 exigirPerfil(['admin', 'professor']);
 
-$stmt = $pdo->prepare(
-    'SELECT id, nome, email, tipo, status FROM usuarios ORDER BY nome'
-);
-$stmt->execute();
+$sql = 'SELECT id, nome, email, tipo, status FROM usuarios';
+if ($_SESSION['tipo'] === 'professor') {
+    $sql .= " WHERE tipo = 'aluno'";
+}
+$sql .= ' ORDER BY nome';
+
+$stmt = $pdo->query($sql);
 $usuarios = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>
@@ -23,7 +26,7 @@ $usuarios = $stmt->fetchAll();
 
 <main class="container">
     <div class="page-title">
-        <h1>Usuários</h1>
+        <h1><?= $_SESSION['tipo'] === 'admin' ? 'Usuários' : 'Alunos' ?></h1>
         <a class="button" href="form.php">Novo usuário</a>
     </div>
 

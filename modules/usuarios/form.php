@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../database/conexao.php';
 
 exigirPerfil(['admin', 'professor']);
+$ehAdministrador = $_SESSION['tipo'] === 'admin';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $modoEdicao = array_key_exists('id', $_GET);
@@ -34,13 +35,18 @@ if ($modoEdicao) {
         exit('Usuário não encontrado.');
     }
 
+    if (!$ehAdministrador && $usuarioEncontrado['tipo'] !== 'aluno') {
+        header('Location: ../../acesso_negado.php');
+        exit;
+    }
+
     $usuario = $usuarioEncontrado;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nome = trim($_POST['nome'] ?? '');
     $email = trim($_POST['email'] ?? '');
-    $tipo = $_POST['tipo'] ?? 'aluno';
+    $tipo = $ehAdministrador ? ($_POST['tipo'] ?? 'aluno') : 'aluno';
     $status = $_POST['status'] ?? 'ativo';
     $senha = $_POST['senha'] ?? '';
 
@@ -94,8 +100,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     $sql .= ' WHERE id = :id';
+                    if (!$ehAdministrador) {
+                        $sql .= " AND tipo = 'aluno'";
+                    }
                     $stmt = $pdo->prepare($sql);
                     $stmt->execute($parametros);
+
+                    if (!$ehAdministrador && $stmt->rowCount() === 0) {
+                        $stmt = $pdo->prepare('SELECT tipo FROM usuarios WHERE id = :id');
+                        $stmt->execute(['id' => $id]);
+                        $tipoAtual = $stmt->fetchColumn();
+
+                        if ($tipoAtual !== 'aluno') {
+                            header('Location: ../../acesso_negado.php');
+                            exit;
+                        }
+                    }
+
                     $mensagem = 'Usuário atualizado com sucesso!';
                     $usuario['nome'] = $nome;
                     $usuario['email'] = $email;
@@ -192,14 +213,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?= $modoEdicao ? '' : 'required' ?>
             >
 
-            <label for="tipo">Tipo de usuário</label>
-            <select id="tipo" name="tipo" required>
-                <?php foreach (['aluno' => 'Aluno', 'professor' => 'Professor', 'admin' => 'Administrador'] as $valor => $rotulo): ?>
-                    <option value="<?= $valor ?>" <?= $usuario['tipo'] === $valor ? 'selected' : '' ?>>
-                        <?= $rotulo ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
+            <?php if ($ehAdministrador): ?>
+                <label for="tipo">Tipo de usuário</label>
+                <select id="tipo" name="tipo" required>
+                    <?php foreach (['aluno' => 'Aluno', 'professor' => 'Professor', 'admin' => 'Administrador'] as $valor => $rotulo): ?>
+                        <option value="<?= $valor ?>" <?= $usuario['tipo'] === $valor ? 'selected' : '' ?>>
+                            <?= $rotulo ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            <?php else: ?>
+                <input type="hidden" name="tipo" value="aluno">
+            <?php endif; ?>
 
             <label for="status">Status</label>
             <select id="status" name="status" required>
