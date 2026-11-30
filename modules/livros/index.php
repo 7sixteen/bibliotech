@@ -37,24 +37,24 @@ $livros = $pdo->query(
                     <th>Ano</th>
                     <th>Total</th>
                     <th>Disponíveis</th>
-                    <?php if (in_array($_SESSION['tipo'], ['admin', 'professor'], true)): ?>
-                        <th>Ações</th>
-                    <?php endif; ?>
                 </tr>
             </thead>
             <tbody>
-            <?php foreach ($livros as $livro): ?>
+            <?php if ($livros === []): ?>
                 <tr>
-                    <td><?= htmlspecialchars($livro['titulo']) ?></td>
-                    <td><?= htmlspecialchars($livro['autor']) ?></td>
-                    <td><?= htmlspecialchars($livro['ano_publicacao'] ?? '') ?></td>
-                    <td><?= $livro['quantidade_total'] ?></td>
-                    <td><?= $livro['quantidade_disponivel'] ?></td>
-                    <?php if (in_array($_SESSION['tipo'], ['admin', 'professor'], true)): ?>
-                        <td><a href="form.php?id=<?= $livro['id'] ?>">Editar</a></td>
-                    <?php endif; ?>
+                    <td colspan="5">Nenhum livro cadastrado.</td>
                 </tr>
-            <?php endforeach; ?>
+            <?php else: ?>
+                <?php foreach ($livros as $livro): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($livro['titulo'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars($livro['autor'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars((string) ($livro['ano_publicacao'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= (int) $livro['quantidade_total'] ?></td>
+                        <td><?= (int) $livro['quantidade_disponivel'] ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
             </tbody>
         </table>
     </div>

@@ -4,26 +4,77 @@ require_once __DIR__ . '/../../database/conexao.php';
 
 exigirPerfil(['admin', 'professor']);
 
-$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-
 $livro = [
     'titulo' => '',
     'autor' => '',
     'ano_publicacao' => '',
     'quantidade_total' => 1,
-    'quantidade_disponivel' => 1
+    'quantidade_disponivel' => 1,
 ];
 
-if ($id) {
-    $stmt = $pdo->prepare('SELECT * FROM livros WHERE id = :id');
-    $stmt->execute(['id' => $id]);
-    $livro = $stmt->fetch() ?: $livro;
-}
+$mensagem = '';
+$erro = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // TODO: implementar INSERT e UPDATE.
-    // Regra: quantidade_disponivel não pode ser negativa nem maior que quantidade_total.
-    $mensagem = 'Formulário preparado. Implemente o salvamento nesta aula.';
+    $titulo = trim(is_string($_POST['titulo'] ?? null) ? $_POST['titulo'] : '');
+    $autor = trim(is_string($_POST['autor'] ?? null) ? $_POST['autor'] : '');
+    $anoInput = trim(is_string($_POST['ano_publicacao'] ?? null) ? $_POST['ano_publicacao'] : '');
+    $totalInput = is_string($_POST['quantidade_total'] ?? null) ? $_POST['quantidade_total'] : '';
+    $anoPublicacao = $anoInput === ''
+        ? null
+        : filter_var($anoInput, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => 2147483647]
+        ]);
+    $quantidadeTotal = filter_var($totalInput, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 0, 'max_range' => 2147483647]
+    ]);
+
+    $livro = [
+        'titulo' => $titulo,
+        'autor' => $autor,
+        'ano_publicacao' => $anoInput,
+        'quantidade_total' => $totalInput,
+        'quantidade_disponivel' => $totalInput,
+    ];
+
+    if ($titulo === '' || $autor === '') {
+        $mensagem = 'Preencha o título e o autor.';
+        $erro = true;
+    } elseif ($anoInput !== '' && $anoPublicacao === false) {
+        $mensagem = 'Informe um ano de publicação válido.';
+        $erro = true;
+    } elseif ($quantidadeTotal === false) {
+        $mensagem = 'Informe uma quantidade total válida (zero ou maior).';
+        $erro = true;
+    } else {
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO livros
+                    (titulo, autor, ano_publicacao, quantidade_total, quantidade_disponivel)
+                 VALUES
+                    (:titulo, :autor, :ano_publicacao, :quantidade_total, :quantidade_disponivel)'
+            );
+            $stmt->execute([
+                'titulo' => $titulo,
+                'autor' => $autor,
+                'ano_publicacao' => $anoPublicacao,
+                'quantidade_total' => $quantidadeTotal,
+                'quantidade_disponivel' => $quantidadeTotal,
+            ]);
+
+            $mensagem = 'Livro cadastrado com sucesso.';
+            $livro = [
+                'titulo' => '',
+                'autor' => '',
+                'ano_publicacao' => '',
+                'quantidade_total' => 1,
+                'quantidade_disponivel' => 1,
+            ];
+        } catch (PDOException $e) {
+            $mensagem = 'Erro ao cadastrar o livro. Tente novamente.';
+            $erro = true;
+        }
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -31,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $id ? 'Editar' : 'Novo' ?> livro</title>
+    <title>Novo livro — BiblioTech</title>
     <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
 <body>
@@ -39,24 +90,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <main class="container">
     <div class="card">
-        <h1><?= $id ? 'Editar livro' : 'Novo livro' ?></h1>
+        <h1>Novo livro</h1>
 
-        <?php if (!empty($mensagem)): ?>
-            <div class="alert"><?= htmlspecialchars($mensagem) ?></div>
+        <?php if ($mensagem !== ''): ?>
+            <div class="alert<?= $erro ? ' error' : '' ?>" role="alert">
+                <?= htmlspecialchars($mensagem, ENT_QUOTES, 'UTF-8') ?>
+            </div>
         <?php endif; ?>
 
         <form method="post">
-            <label>Título</label>
-            <input type="text" name="titulo" value="<?= htmlspecialchars($livro['titulo']) ?>" required>
+            <label for="titulo">Título</label>
+            <input
+                type="text"
+                id="titulo"
+                name="titulo"
+                value="<?= htmlspecialchars($livro['titulo'], ENT_QUOTES, 'UTF-8') ?>"
+                maxlength="150"
+                required
+            >
 
-            <label>Autor</label>
-            <input type="text" name="autor" value="<?= htmlspecialchars($livro['autor']) ?>" required>
+            <label for="autor">Autor</label>
+            <input
+                type="text"
+                id="autor"
+                name="autor"
+                value="<?= htmlspecialchars($livro['autor'], ENT_QUOTES, 'UTF-8') ?>"
+                maxlength="100"
+                required
+            >
 
-            <label>Ano de publicação</label>
-            <input type="number" name="ano_publicacao" value="<?= htmlspecialchars($livro['ano_publicacao']) ?>">
+            <label for="ano_publicacao">Ano de publicação</label>
+            <input
+                type="number"
+                id="ano_publicacao"
+                name="ano_publicacao"
+                min="1"
+                max="2147483647"
+                step="1"
+                value="<?= htmlspecialchars((string) $livro['ano_publicacao'], ENT_QUOTES, 'UTF-8') ?>"
+            >
 
-            <label>Quantidade total</label>
-            <input type="number" name="quantidade_total" min="1" value="<?= $livro['quantidade_total'] ?>" required>
+            <label for="quantidade_total">Quantidade total</label>
+            <input
+                type="number"
+                id="quantidade_total"
+                name="quantidade_total"
+                min="0"
+                max="2147483647"
+                step="1"
+                value="<?= htmlspecialchars((string) $livro['quantidade_total'], ENT_QUOTES, 'UTF-8') ?>"
+                required
+            >
 
             <button type="submit">Salvar</button>
         </form>
