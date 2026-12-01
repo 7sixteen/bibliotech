@@ -17,6 +17,15 @@ CREATE TABLE usuarios (
     criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+INSERT INTO usuarios (nome, email, senha, tipo, status)
+VALUES (
+    'Administrador',
+    'admin@bibliotech.local',
+    '$2y$10$kwwmeeVw/MfZj.okxUZ.n.yfuqz7B5k3IQJ6S.qoPDCLuMgBGUhTS',
+    'admin',
+    'ativo'
+);
+
 CREATE TABLE livros (
     id INT AUTO_INCREMENT PRIMARY KEY,
     titulo VARCHAR(150) NOT NULL,

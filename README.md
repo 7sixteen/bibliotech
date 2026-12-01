@@ -21,8 +21,8 @@ Projeto didático de biblioteca escolar em PHP + MySQL + HTML/CSS/JavaScript.
 E-mail: admin@bibliotech.local
 Senha: 123456
 
-A senha é criada com `password_hash()` pelo arquivo `database/criar_admin.php`.
-Execute esse arquivo uma única vez e depois remova ou proteja o arquivo.
+A conta é criada ao importar `database/bibliotech_simples.sql`, e a senha é
+armazenada usando `password_hash()`. Altere a senha após o primeiro acesso.
 
 ## O que os alunos devem completar
 Os arquivos já possuem a estrutura inicial, consultas básicas e comentários `TODO`.
